@@ -3,143 +3,12 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/config/database.php';
 require_admin_or_supervisor();
 
-$categorias = db()->query('SELECT id_categoria, nombre FROM categorias_insumo ORDER BY nombre')->fetchAll();
-$ids_cat = array_map('intval', array_column($categorias, 'id_categoria'));
+// Cargar modelos y controladores
+require_once __DIR__ . '/app/Models/InventoryModel.php';
+require_once __DIR__ . '/app/Controllers/InventoryController.php';
 
-$editar_id = isset($_GET['editar']) ? (int) $_GET['editar'] : 0;
-$fila_edit = null;
-if ($editar_id > 0) {
-    $st = db()->prepare('SELECT * FROM inventario WHERE id_insumo = ? LIMIT 1');
-    $st->execute([$editar_id]);
-    $fila_edit = $st->fetch();
-    if (!$fila_edit) {
-        $editar_id = 0;
-    }
-}
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = $_POST['action'] ?? '';
-
-    if ($action === 'crear_categoria') {
-        $nom = trim($_POST['nombre_categoria'] ?? '');
-        $desc = trim($_POST['descripcion_categoria'] ?? '');
-        if ($nom === '') {
-            $_SESSION['flash_error'] = 'Indica el nombre de la categoría.';
-        } else {
-            try {
-                $ins = db()->prepare('INSERT INTO categorias_insumo (nombre, descripcion) VALUES (?, ?)');
-                $ins->execute([$nom, $desc === '' ? null : $desc]);
-                $_SESSION['flash_ok'] = 'Categoría creada.';
-            } catch (PDOException $e) {
-                if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
-                    $_SESSION['flash_error'] = 'Ya existe una categoría con ese nombre.';
-                } else {
-                    $_SESSION['flash_error'] = 'No se pudo crear la categoría.';
-                }
-            }
-        }
-    } elseif ($action === 'crear' || $action === 'editar') {
-        $id_insumo = (int) ($_POST['id_insumo'] ?? 0);
-        $nombre = trim($_POST['nombre'] ?? '');
-        $descripcion = trim($_POST['descripcion'] ?? '');
-        $codigo = trim($_POST['codigo_interno'] ?? '');
-        $codigo = $codigo === '' ? null : $codigo;
-        $marca = trim($_POST['marca'] ?? '');
-        $marca = $marca === '' ? null : $marca;
-        $id_categoria = (int) ($_POST['id_categoria'] ?? 0);
-        $cant_total = (int) ($_POST['cantidad_total'] ?? -1);
-        $cant_disp = (int) ($_POST['cantidad_disponible'] ?? -1);
-        $unidad = $_POST['unidad_medida'] ?? 'unidad';
-        $estado = $_POST['estado'] ?? 'operativo';
-
-        $unidades_ok = ['unidad', 'par', 'juego', 'metro', 'otro'];
-        $estados_ok = ['operativo', 'en_revision', 'baja'];
-
-        if ($nombre === '') {
-            $_SESSION['flash_error'] = 'El nombre del insumo es obligatorio.';
-        } elseif (!in_array($id_categoria, $ids_cat, true)) {
-            $_SESSION['flash_error'] = 'Selecciona una categoría válida.';
-        } elseif ($cant_total < 0 || $cant_disp < 0) {
-            $_SESSION['flash_error'] = 'Las cantidades no pueden ser negativas.';
-        } elseif ($cant_disp > $cant_total) {
-            $_SESSION['flash_error'] = 'La cantidad disponible no puede ser mayor que la total.';
-        } elseif (!in_array($unidad, $unidades_ok, true) || !in_array($estado, $estados_ok, true)) {
-            $_SESSION['flash_error'] = 'Unidad o estado no válidos.';
-        } else {
-            try {
-                if ($action === 'crear') {
-                    $sql = 'INSERT INTO inventario (id_categoria, codigo_interno, nombre, descripcion, marca, cantidad_total, cantidad_disponible, unidad_medida, estado)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)';
-                    db()->prepare($sql)->execute([
-                        $id_categoria,
-                        $codigo,
-                        $nombre,
-                        $descripcion === '' ? null : $descripcion,
-                        $marca,
-                        $cant_total,
-                        $cant_disp,
-                        $unidad,
-                        $estado,
-                    ]);
-                    $_SESSION['flash_ok'] = 'Insumo registrado.';
-                } else {
-                    if ($id_insumo <= 0) {
-                        $_SESSION['flash_error'] = 'Insumo no válido.';
-                    } else {
-                        $sql = 'UPDATE inventario SET id_categoria = ?, codigo_interno = ?, nombre = ?, descripcion = ?, marca = ?, cantidad_total = ?, cantidad_disponible = ?, unidad_medida = ?, estado = ?
-                                WHERE id_insumo = ?';
-                        db()->prepare($sql)->execute([
-                            $id_categoria,
-                            $codigo,
-                            $nombre,
-                            $descripcion === '' ? null : $descripcion,
-                            $marca,
-                            $cant_total,
-                            $cant_disp,
-                            $unidad,
-                            $estado,
-                            $id_insumo,
-                        ]);
-                        $_SESSION['flash_ok'] = 'Insumo actualizado.';
-                    }
-                }
-            } catch (PDOException $e) {
-                if ((int) ($e->errorInfo[1] ?? 0) === 1062) {
-                    $_SESSION['flash_error'] = 'Ya existe otro insumo con ese código interno.';
-                } else {
-                    $_SESSION['flash_error'] = 'No se pudo guardar el insumo (revisa cantidades y categoría).';
-                }
-            }
-        }
-    } elseif ($action === 'eliminar') {
-        $id = (int) ($_POST['id_insumo'] ?? 0);
-        if ($id <= 0) {
-            $_SESSION['flash_error'] = 'Insumo no válido.';
-        } else {
-            $del = db()->prepare('DELETE FROM inventario WHERE id_insumo = ?');
-            $del->execute([$id]);
-            $_SESSION['flash_ok'] = $del->rowCount() ? 'Insumo eliminado.' : 'No se encontró el insumo.';
-        }
-    }
-
-    header('Location: inventario.php');
-    exit;
-}
-
-$flash_ok = $_SESSION['flash_ok'] ?? '';
-$flash_error = $_SESSION['flash_error'] ?? '';
-unset($_SESSION['flash_ok'], $_SESSION['flash_error']);
-
-$list = db()->query(
-    'SELECT i.id_insumo, i.codigo_interno, i.nombre, i.marca, i.cantidad_total, i.cantidad_disponible, i.unidad_medida, i.estado,
-            c.nombre AS nombre_categoria
-     FROM inventario i
-     INNER JOIN categorias_insumo c ON c.id_categoria = i.id_categoria
-     ORDER BY c.nombre, i.nombre'
-)->fetchAll();
-
-$titulo_pagina = 'Inventario';
-$es_edicion = $fila_edit && $editar_id > 0;
+// Ejecutar controlador y obtener datos
+extract(InventoryController::handleRequest());
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -212,7 +81,7 @@ $es_edicion = $fila_edit && $editar_id > 0;
                        value="<?= $es_edicion && $fila_edit['codigo_interno'] !== null ? htmlspecialchars($fila_edit['codigo_interno'], ENT_QUOTES, 'UTF-8') : '' ?>">
             </div>
             <div>
-                <label for="marca">Marca</label>
+                <label for="marca">Marcaza<</label>
                 <input type="text" id="marca" name="marca" maxlength="120"
                        value="<?= $es_edicion && $fila_edit['marca'] !== null ? htmlspecialchars($fila_edit['marca'], ENT_QUOTES, 'UTF-8') : '' ?>">
             </div>
