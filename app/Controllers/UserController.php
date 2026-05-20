@@ -96,14 +96,19 @@ class UserController
 
     private static function handleDeleteUser()
     {
-        $id = (int) ($_POST['id_usuario'] ?? 0);
+        $id    = (int) ($_POST['id_usuario'] ?? 0);
         $mi_id = (int) ($_SESSION['user_id'] ?? 0);
-        
+
         if ($id <= 0 || $id === $mi_id) {
             $_SESSION['flash_error'] = 'No puedes eliminar tu propia cuenta.';
-        } else {
-            $deleted = UserModel::deleteUser($id);
-            $_SESSION['flash_ok'] = $deleted ? 'Usuario eliminado.' : 'No se encontró el usuario.';
+            return;
+        }
+
+        try {
+            UserModel::deleteUserWithReservations($id);
+            $_SESSION['flash_ok'] = 'Usuario y sus reservas eliminados correctamente.';
+        } catch (PDOException $e) {
+            $_SESSION['flash_error'] = 'No se pudo eliminar el usuario.';
         }
     }
 }

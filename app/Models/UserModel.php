@@ -65,6 +65,20 @@ class UserModel
         return $stmt->rowCount();
     }
 
+    public static function deleteUserWithReservations(int $id): void
+    {
+        $pdo = db();
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('DELETE FROM reservas WHERE id_usuario = ?')->execute([$id]);
+            $pdo->prepare('DELETE FROM usuarios WHERE id_usuario = ?')->execute([$id]);
+            $pdo->commit();
+        } catch (PDOException $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
+
     public static function getUserStatus(int $id): ?string
     {
         $stmt = db()->prepare('SELECT estado FROM usuarios WHERE id_usuario = ?');

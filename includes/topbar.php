@@ -1,8 +1,8 @@
 <?php
-/** @var string $titulo_pagina opcional (solo referencia; el título va en cada página) */
+/** @var string $titulo_pagina opcional */
 $titulo_pagina = $titulo_pagina ?? '';
-$nombre = $_SESSION['nombre'] ?? '';
-$rol = $_SESSION['nombre_rol'] ?? '';
+$nombre  = $_SESSION['nombre']     ?? '';
+$rol     = $_SESSION['nombre_rol'] ?? '';
 $current = basename($_SERVER['SCRIPT_NAME'] ?? '');
 $nav_active = static function (string $file) use ($current): string {
     return $current === $file ? 'sidebar-link is-active' : 'sidebar-link';
@@ -16,16 +16,22 @@ $inicial = $nombre !== '' ? strtoupper(substr($nombre, 0, 1)) : '?';
             <span class="sidebar-tagline">Salón social</span>
         </div>
         <nav class="sidebar-nav">
-            <a href="dashboard.php" class="<?= $nav_active('dashboard.php') ?>">Panel</a>
+            <a href="dashboard.php"  class="<?= $nav_active('dashboard.php') ?>">Panel</a>
+
             <?php if ($rol === 'administrador'): ?>
-                <a href="usuarios.php" class="<?= $nav_active('usuarios.php') ?>">Usuarios</a>
+                <a href="usuarios.php"   class="<?= $nav_active('usuarios.php') ?>">Usuarios</a>
             <?php endif; ?>
+
             <?php if ($rol === 'administrador' || $rol === 'supervisor'): ?>
                 <a href="inventario.php" class="<?= $nav_active('inventario.php') ?>">Inventario</a>
-                <a href="reservas.php" class="<?= $nav_active('reservas.php') ?>">Reservas</a>
+                <a href="reservas.php"   class="<?= $nav_active('reservas.php') ?>">Reservas</a>
+                <a href="calendario.php" class="<?= $nav_active('calendario.php') ?>">Calendario</a>
+                <a href="informes.php"   class="<?= $nav_active('informes.php') ?>">Informes</a>
             <?php endif; ?>
+
             <?php if ($rol === 'residente'): ?>
-                <a href="reservas.php" class="<?= $nav_active('reservas.php') ?>">Mis reservas</a>
+                <a href="reservas.php"   class="<?= $nav_active('reservas.php') ?>">Mis reservas</a>
+                <a href="calendario.php" class="<?= $nav_active('calendario.php') ?>">Calendario</a>
             <?php endif; ?>
         </nav>
         <div class="sidebar-foot">
