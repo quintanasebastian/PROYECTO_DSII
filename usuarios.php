@@ -22,7 +22,7 @@ extract(UserController::handleRequest());
 <?php require __DIR__ . '/includes/topbar.php'; ?>
 
 <main class="content content-wide">
-    <h1>Gestión de usuarios</h1>
+    <h1 style="color: #e8b86d;">Gestión de usuarios</h1>
     <p class="hint">Solo el administrador puede crear, activar, desactivar o eliminar usuarios y asignar perfiles.</p>
 
     <?php if ($flash_ok !== ''): ?>
